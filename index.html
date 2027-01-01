@@ -5961,6 +5961,7 @@ fillCartDetails(true);document.getElementById('my-details').open=false}
             if (showRec) {
                 renderRecommendationTab();
             }
+            updateTopBanner();
             refreshIconsSafe();
         };
 
@@ -8138,7 +8139,16 @@ fillCartDetails(true);document.getElementById('my-details').open=false}
             return copy;
         }
 
+        // The picture banner belongs to the All category only
+        function updateTopBanner() {
+            const banner = document.getElementById('top-banner');
+            if (!banner) return;
+            const onRecTab = document.getElementById('shop-tab-panel')?.classList.contains('hidden');
+            banner.style.display = (selectedCategory === 'All' && !showSavedOnly && !activeSearchQuery && !onRecTab) ? 'flex' : 'none';
+        }
+
         function renderStorefront() {
+            updateTopBanner();
             renderRecommendationTab();
             const grid = document.getElementById('product-grid');
             const emptyState = document.getElementById('empty-store-state');
