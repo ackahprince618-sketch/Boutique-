@@ -3777,7 +3777,8 @@ fillCartDetails(true);document.getElementById('my-details').open=false}
             easter:       { name: 'Easter',           icon: '🐣', primary: '#7C5CBF', hover: '#664AA3', ink: '#523A8C', accent: '#F2A7C3', bg: '#FFFCF3', soft: '#F3EEFB', line: '#DCD0F1', lights: ['#F2A7C3', '#FFE08A', '#A8D8B9', '#B9A4E6'], particles: ['🥚', '🐣', '🌷', '🐰'], text: '🐣 Happy Easter from BM Elegance 🐰', note: 'Soft purple and pink with floating eggs' },
             mothers:      { name: "Mother's Day",     icon: '💐', primary: '#C2417A', hover: '#A3326A', ink: '#8F2A5C', accent: '#F4A6C6', bg: '#FFF6F9', soft: '#FDE8F1', line: '#F5C6DB', lights: ['#F4A6C6', '#FFFFFF', '#E86AA0', '#FFD1E3'], particles: ['🌸', '💐', '💖', '🌷'], text: "💐 Happy Mother's Day 💐", note: 'Rose pink with petals and hearts' },
             farmers:      { name: "Farmers' Day",     icon: '🌾', primary: '#2F6B2F', hover: '#245524', ink: '#1F4D1F', accent: '#D4A017', bg: '#FBF9EE', soft: '#EEF4E3', line: '#CFE0B8', lights: ['#D4A017', '#2F6B2F', '#8DBF5A', '#F2D16B'], particles: ['🌾', '🌽', '🌱', '🍃'], text: "🌾 Happy Farmers' Day, Ghana 🌽", note: 'Green and harvest gold with grain' },
-            independence: { name: 'Independence Day', icon: '🇬🇭', primary: '#CE1126', hover: '#A80E1F', ink: '#8E0B1A', accent: '#006B3F', bg: '#FFFDF3', soft: '#FFF4CC', line: '#F0DC85', lights: ['#CE1126', '#FCD116', '#006B3F', '#000000'], particles: ['★', '🇬🇭'], text: '★ Happy Independence Day, Ghana ★', note: 'Red, gold and green with the black star' }
+            independence: { name: 'Independence Day', icon: '🇬🇭', primary: '#CE1126', hover: '#A80E1F', ink: '#8E0B1A', accent: '#006B3F', bg: '#FFFDF3', soft: '#FFF4CC', line: '#F0DC85', lights: ['#CE1126', '#FCD116', '#006B3F', '#000000'], particles: ['★', '🇬🇭'], text: '★ Happy Independence Day, Ghana ★', note: 'Red, gold and green with the black star' },
+            newyear:      { name: 'New Year',         icon: '🎆', primary: '#1B1F4B', hover: '#121538', ink: '#1B1F4B', accent: '#B8860B', bg: '#FBFAF5', soft: '#EEEDF8', line: '#D6D3EC', lights: ['#F5C542', '#C0C0C0', '#7C5CBF', '#E84A7F'], particles: ['✨', '🎉', '🎊', '🎆'], text: '🎆 Happy New Year from BM Elegance 🎆', note: 'Midnight blue and gold with confetti' }
         };
         let holidayThemeKey = '';
         try { holidayThemeKey = JSON.parse(localStorage.getItem('bm_season'))?.key || ''; } catch (e) {}
@@ -4485,6 +4486,15 @@ fillCartDetails(true);document.getElementById('my-details').open=false}
                 
 
 
+
+                onSnapshot(doc(settingsColRef, 'product_order'), (docSnap) => {
+                    const data = docSnap.exists() ? docSnap.data() : {};
+                    productOrder = Array.isArray(data.ids) ? data.ids.map(String) : [];
+                    renderStorefront();
+                    renderAdminInventory();
+                }, (err) => {
+                    console.error("Product order sync error:", err);
+                });
 
                 onSnapshot(doc(settingsColRef, 'advertisements'), (docSnap) => {
                     const data = docSnap.exists() ? docSnap.data() : {};
@@ -7471,6 +7481,8 @@ fillCartDetails(true);document.getElementById('my-details').open=false}
             const badgeEl = document.getElementById('admin-total-badge');
             badgeEl.textContent = `${products.length} ${products.length === 1 ? 'Item' : 'Items'}`;
 
+            renderProductOrderBar(listEl);
+
             if (products.length === 0) {
                 listEl.innerHTML = `
                     <div class="bg-white rounded-3xl p-10 text-center border border-stone-200/80">
@@ -7482,7 +7494,7 @@ fillCartDetails(true);document.getElementById('my-details').open=false}
 
             const currencySymbol = getCurrencySymbol(storeSettings.currency);
 
-            listEl.innerHTML = products.map(prod => {
+            listEl.innerHTML = applyProductOrder(products, draftOrder || productOrder).map((prod, index) => {
                 const stockCount = typeof prod.stock === 'number' ? prod.stock : (prod.inStock ? 5 : 0);
                 const isAvailable = prod.inStock !== false && stockCount > 0;
                 const prodImgs = getProductImages(prod);
@@ -7521,7 +7533,9 @@ fillCartDetails(true);document.getElementById('my-details').open=false}
                             </div>
                         </div>
 
-                        <div class="flex items-center gap-2 self-end sm:self-center flex-shrink-0">
+                        <div class="flex flex-wrap justify-end items-center gap-2 self-end sm:self-center flex-shrink-0">
+                            <button type="button" onclick="moveProduct('${prod.id}', -1)" ${index === 0 ? 'disabled' : ''} aria-label="Move up" title="Move up" class="px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 text-sm font-bold disabled:opacity-30">↑</button>
+                            <button type="button" onclick="moveProduct('${prod.id}', 1)" ${index === products.length - 1 ? 'disabled' : ''} aria-label="Move down" title="Move down" class="px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 text-sm font-bold disabled:opacity-30">↓</button>
                             <button onclick="quickToggleStock('${prod.id}', ${isAvailable})"
                                     title="Toggle In Stock / Out of Stock"
                                     class="px-3 py-2 rounded-xl text-xs font-semibold border ${isAvailable ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100' : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'} transition-colors">
@@ -7719,7 +7733,8 @@ fillCartDetails(true);document.getElementById('my-details').open=false}
             }
             const addCartLabel = document.getElementById('modal-add-cart-label');
             if (addCartLabel) {
-                addCartLabel.textContent = isAvailable ? 'Add to Shopping Cart' : 'Currently Out of Stock';
+                const inCart = cart.some(item => item.id === prod.id);
+                addCartLabel.textContent = !isAvailable ? 'Currently Out of Stock' : (inCart ? 'Checkout in Cart' : 'Add to Shopping Cart');
             }
 
             renderModalOwnerContact();
@@ -7842,6 +7857,12 @@ fillCartDetails(true);document.getElementById('my-details').open=false}
             const stockCount = typeof activeCheckoutProduct.stock === 'number' ? activeCheckoutProduct.stock : (activeCheckoutProduct.inStock ? 5 : 0);
             if (activeCheckoutProduct.inStock === false || stockCount <= 0) {
                 showToast("This item is currently out of stock.", "error");
+                return;
+            }
+
+            if (cart.some(item => item.id === activeCheckoutProduct.id)) {
+                closeCheckoutModal();
+                openCartDrawer();
                 return;
             }
 
@@ -8005,6 +8026,79 @@ fillCartDetails(true);document.getElementById('my-details').open=false}
             renderStorefront();
         };
 
+        // ----- Custom product order (set by admin) -----
+        let productOrder = [];
+        let draftOrder = null;
+
+        // Products not in the saved order (newly posted) stay at the top, newest first
+        function applyProductOrder(list, order) {
+            const rank = new Map(order.map((id, i) => [String(id), i]));
+            const at = (p) => rank.has(String(p.id)) ? rank.get(String(p.id)) : -1;
+            return list.slice().sort((a, b) => at(a) - at(b));
+        }
+
+        window.moveProduct = function(id, step) {
+            const ids = applyProductOrder(products, draftOrder || productOrder).map(p => String(p.id));
+            const from = ids.indexOf(String(id));
+            const to = from + step;
+            if (from < 0 || to < 0 || to >= ids.length) return;
+            [ids[from], ids[to]] = [ids[to], ids[from]];
+            const saved = applyProductOrder(products, productOrder).map(p => String(p.id));
+            draftOrder = ids.join() === saved.join() ? null : ids;
+            renderAdminInventory();
+        };
+
+        window.discardProductOrder = function() {
+            draftOrder = null;
+            renderAdminInventory();
+        };
+
+        async function storeProductOrder(ids, message) {
+            if (!isAdminAuthenticated) return;
+            try {
+                await ensureAuthenticatedSession();
+                await setDoc(doc(settingsColRef, 'product_order'), { ids, updatedAt: Date.now() });
+            } catch (err) {
+                console.warn('Could not save product order:', err);
+                showToast(`Order not saved: ${err.code || err.message}`, 'error');
+                return;
+            }
+            productOrder = ids;
+            draftOrder = null;
+            renderAdminInventory();
+            renderStorefront();
+            showToast(message);
+        }
+
+        window.saveProductOrder = function() {
+            if (draftOrder) storeProductOrder(draftOrder.slice(), 'Product order saved.');
+        };
+
+        window.resetProductOrder = function() {
+            storeProductOrder([], 'Back to the original order (newest first).');
+        };
+
+        function renderProductOrderBar(listEl) {
+            let bar = document.getElementById('product-order-bar');
+            if (!bar) {
+                bar = document.createElement('div');
+                bar.id = 'product-order-bar';
+                bar.style.cssText = 'position:sticky;bottom:12px;z-index:20;margin-top:12px';
+                listEl.after(bar);
+            }
+            if (draftOrder) {
+                bar.innerHTML = `<div class="flex items-center gap-2 p-3 rounded-2xl bg-white border border-stone-200 shadow-lg">
+                    <span class="flex-1 text-xs font-semibold text-stone-700">Order changed</span>
+                    <button type="button" onclick="saveProductOrder()" class="px-4 py-2 rounded-full bg-boutique-charcoal text-white text-xs font-bold">Save</button>
+                    <button type="button" onclick="discardProductOrder()" aria-label="Dismiss changes" title="Dismiss changes" class="px-3 py-2 rounded-full bg-stone-100 text-stone-700 text-xs font-bold">✕</button>
+                </div>`;
+            } else if (productOrder.length) {
+                bar.innerHTML = `<button type="button" onclick="resetProductOrder()" class="w-full py-2.5 rounded-full bg-stone-100 border border-stone-200 text-xs font-bold text-stone-700">Reset to original order</button>`;
+            } else {
+                bar.innerHTML = '';
+            }
+        }
+
         function getSortedProducts(list) {
             const copy = list.slice();
             if (selectedSortBy === 'price-asc') {
@@ -8015,6 +8109,7 @@ fillCartDetails(true);document.getElementById('my-details').open=false}
                 copy.sort((a, b) => getEffectiveDiscountPercent(b.discountPercent) - getEffectiveDiscountPercent(a.discountPercent));
             } else {
                 copy.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                return applyProductOrder(copy, productOrder);
             }
             return copy;
         }
@@ -9288,6 +9383,97 @@ function playAdminWelcome(){
     grid.parentElement.style.display=show?'':'none';
   }
   check(); setInterval(check,250);
+})();
+</script>
+<div id="cookie-banner" role="dialog" aria-label="Cookie notice" hidden style="position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2147483647;max-width:480px;margin:0 auto;padding:16px;border-radius:20px;background:#1c1917;color:#fff;box-shadow:0 12px 32px #0006;font-size:13px;line-height:1.5">
+<p style="margin:0 0 12px">🍪 We use cookies and similar storage on your device to remember your cart, saved items and preferences.</p>
+<button type="button" id="cookie-accept" style="width:100%;padding:12px;border-radius:999px;background:#fff;color:#1c1917;font-weight:700">Accept</button>
+</div>
+<script>
+(function(){
+var b=document.getElementById('cookie-banner'),ok;
+try{ok=localStorage.getItem('bm_cookie_ok')}catch(e){}
+if(!ok)b.hidden=false;
+document.getElementById('cookie-accept').onclick=function(){try{localStorage.setItem('bm_cookie_ok','1')}catch(e){}b.hidden=true};
+})();
+</script>
+<script>
+(function(){
+var KEY='bm_tour_done';
+function get(k){try{return localStorage.getItem(k)}catch(e){return null}}
+var steps=[
+['button[aria-label="Search"][onclick="openSearchPage()"]','Search','Tap here to find a product.'],
+['#rec-category-grid','Categories','Swipe and tap to browse by category.'],
+['#product-grid>div','Products','Tap a product to see sizes and add it to your cart.'],
+['#saved-filter-btn','Saved items','Show only the items you have saved.'],
+['#header-cart-btn','Your cart','View your products here in your cart and check out.'],
+['#menu-drawer-btn','Menu','Find your wishlist, receipts and settings here.']];
+var started=!!get(KEY),active=false;
+function shown(s){var e=document.querySelector(s[0]);return e&&e.getClientRects().length?e:null}
+function start(){
+ if(started)return;started=true;
+ var tries=0,wait=setInterval(function(){
+  if(!shown(steps[2])&&++tries<16)return;
+  clearInterval(wait);run(steps.filter(shown));
+ },500);
+}
+function run(list,key){
+ key=key||KEY;
+ if(!list.length||active)return;
+ active=true;
+ var i=0,o=document.createElement('div');
+ o.id='tour';o.setAttribute('role','dialog');o.setAttribute('aria-label','App tour');
+ o.style.cssText='position:fixed;inset:0;z-index:2147483646;touch-action:none';
+ o.innerHTML='<div id="tour-ring" style="position:fixed;border:3px solid #fff;border-radius:18px;box-shadow:0 0 0 9999px rgba(0,0,0,.65);pointer-events:none"></div>'
+ +'<svg style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible"><defs><marker id="tour-tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#FCD34D"/></marker></defs><path id="tour-arrow" fill="none" stroke="#FCD34D" stroke-width="4" stroke-linecap="round" marker-end="url(#tour-tip)"/></svg>'
+ +'<div id="tour-card" style="position:fixed;width:min(300px,calc(100vw - 24px));padding:16px;border-radius:20px;background:#fff;color:#1c1917;font-size:14px;line-height:1.45"><b id="tour-title" style="display:block;font-size:16px"></b><p id="tour-text" style="margin:6px 0 12px"></p><div style="display:flex;justify-content:space-between;align-items:center"><button type="button" id="tour-skip" style="padding:8px;color:#57534e">Skip</button><span id="tour-count" style="font-size:12px;color:#78716c"></span><button type="button" id="tour-next" style="padding:9px 20px;border-radius:999px;background:#1c1917;color:#fff;font-weight:700"></button></div></div>';
+ document.body.appendChild(o);
+ function q(id){return document.getElementById(id)}
+ function place(){
+  var t=shown(list[i]);if(!t)return;
+  var r=t.getBoundingClientRect(),W=innerWidth,H=innerHeight,c=q('tour-card');
+  var top=Math.max(r.top-6,4),bottom=Math.min(r.bottom+6,H-4),left=Math.max(r.left-6,4),right=Math.min(r.right+6,W-4);
+  q('tour-ring').style.cssText+=';top:'+top+'px;left:'+left+'px;width:'+(right-left)+'px;height:'+(bottom-top)+'px';
+  var ch=c.offsetHeight,cw=c.offsetWidth,below=H-bottom>=top;
+  var y=below?Math.min(bottom+70,H-ch-12):Math.max(top-70-ch,12);
+  var x=(W-cw)/2;
+  c.style.left=x+'px';c.style.top=y+'px';
+  var tx=(left+right)/2,ty=below?bottom+6:top-6,sx=x+cw/2,sy=below?y-4:y+ch+4;
+  var bend=tx>W/2?-70:70;
+  q('tour-arrow').setAttribute('d','M'+sx+' '+sy+' Q'+((sx+tx)/2+bend)+' '+((sy+ty)/2)+' '+tx+' '+ty);
+ }
+ function show(){
+  var t=shown(list[i]);
+  if(!t){next();return}
+  t.scrollIntoView({block:'center',behavior:'instant'});
+  q('tour-title').textContent=list[i][1];q('tour-text').textContent=list[i][2];
+  q('tour-count').textContent=(i+1)+' of '+list.length;
+  q('tour-next').textContent=i===list.length-1?'Done':'Next';
+  place();
+ }
+ function end(){try{localStorage.setItem(key,'1')}catch(e){}removeEventListener('resize',place);removeEventListener('scroll',place,true);o.remove();active=false;if(key===KEY)scrollTo(0,0)}
+ function next(){if(++i>=list.length)end();else show()}
+ q('tour-next').onclick=next;q('tour-skip').onclick=end;
+ addEventListener('resize',place);addEventListener('scroll',place,true);
+ show();
+}
+document.getElementById('cookie-accept').addEventListener('click',start);
+if(get('bm_cookie_ok'))start();
+var CKEY='bm_checkout_tour_done';
+var checkout=[
+['#cart-fulfillment-method','Delivery or pickup','Choose Delivery to have it brought to you, or Pickup to collect it from the shop.'],
+['#cart-customer-email','Email','Type your email address, e.g. you@example.com. Your receipt goes here.'],
+['#cart-customer-phone','Phone number','Type a number we can reach you on, e.g. +233 24 000 0000.'],
+['#cart-location-field-wrapper','Location','For delivery, type your area and a landmark, pick it on the map or use your live location. For pickup, check the shop location shown.'],
+['#cart-promo-input','Promo code','Optional. Enter a code if you have one and apply it.'],
+['#cart-footer button[onclick="checkoutCartWithPaystack()"]','Buy now','When your details are filled in, tap here to pay.']];
+var drawer=document.getElementById('cart-drawer'),foot=document.getElementById('cart-footer');
+function checkCart(){
+ if(active||!get(KEY)||get(CKEY)||!shown(['#cart-footer']))return;
+ setTimeout(function(){if(!get(CKEY)&&shown(['#cart-footer']))run(checkout.filter(shown),CKEY)},400);
+}
+var mo=new MutationObserver(checkCart);
+[drawer,foot].forEach(function(el){if(el)mo.observe(el,{attributes:true,attributeFilter:['class']})});
 })();
 </script>
 </body>
